@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NL to SQL Engine</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-color: #0b0f19;
+            --card-bg: rgba(20, 26, 46, 0.6);
+            --card-border: rgba(255, 255, 255, 0.08);
+            --accent-primary: #3b82f6;
+            --accent-primary-hover: #2563eb;
+            --accent-success: #10b981;
+            --accent-success-hover: #059669;
+            --accent-error: #ef4444;
+            --text-main: #f3f4f6;
+            --text-muted: #9ca3af;
+            --sidebar-width: 280px;
+            --glow-color: rgba(59, 130, 246, 0.15);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            display: flex;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+
+        /* Sidebar Container */
+        .sidebar {
+            width: var(--sidebar-width);
+            background: rgba(15, 22, 42, 0.95);
+            border-right: 1px solid var(--card-border);
+            display: flex;
+            flex-direction: column;
+            padding: 1.5rem;
+            position: fixed;
+            height: 100vh;
+            overflow-y: auto;
+            z-index: 100;
+        }
+
+        .logo-section {
+            font-size: 1.25rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #60a5fa, #3b82f6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 2rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .sidebar-title {
+            font-size: 0.85rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            margin-bottom: 1rem;
+        }
+
+        /* Schema Explorer Styles */
+        .schema-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .schema-table-item {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--card-border);
+            border-radius: 8px;
+            padding: 0.75rem;
+        }
+
+        .schema-table-name {
+            font-weight: 600;
+            font-size: 0.9rem;
+            color: #60a5fa;
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+        }
+
+        .schema-columns {
+            list-style: none;
+            padding-left: 0.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+
+        .schema-column-item {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            font-family: 'Fira Code', monospace;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .schema-column-type {
+            color: #818cf8;
+            font-size: 0.75rem;
+        }
+
+        /* Main Content Container */
+        .main-container {
+            margin-left: var(--sidebar-width);
+            flex: 1;
+            padding: 2rem;
+            max-width: 1200px;
+            margin-right: auto;
+        }
+
+        .app-header {
+            margin-bottom: 2rem;
+        }
+
+        .app-header h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+        }
+
+        .app-header p {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+        }
+
+        /* Cards and Sections */
+        .grid-layout {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 2rem;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            padding: 1.5rem;
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(12px);
+            position: relative;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.25rem;
+        }
+
+        .card-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        /* Form elements */
+        .textarea-wrapper {
+            position: relative;
+            margin-bottom: 1rem;
+        }
+
+        textarea {
+            width: 100%;
+            background: rgba(15, 22, 42, 0.6);
+            border: 1px solid var(--card-border);
+            border-radius: 12px;
+            color: var(--text-main);
+            padding: 1rem;
+            font-size: 0.95rem;
+            resize: vertical;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+
+        textarea:focus {
+            border-color: var(--accent-primary);
+            box-shadow: 0 0 10px var(--glow-color);
+        }
+
+        textarea.sql-editor {
+            font-family: 'Fira Code', monospace;
+            font-size: 0.875rem;
+            background: #090d16;
+            color: #818cf8;
+            min-height: 120px;
+        }
+
+        /* Buttons */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            background: var(--accent-primary);
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            padding: 0.75rem 1.5rem;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.2);
+        }
+
+        .btn:hover:not(:disabled) {
+            background: var(--accent-primary-hover);
+            transform: translateY(-1px);
+        }
+
+        .btn:active:not(:disabled) {
+            transform: translateY(0);
+        }
+
+        .btn:disabled {
+            background: #1e293b;
+            color: #64748b;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        .btn-success {
+            background: var(--accent-success);
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.2);
+        }
+
+        .btn-success:hover:not(:disabled) {
+            background: var(--accent-success-hover);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--card-border);
+            color: var(--text-main);
+            box-shadow: none;
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        /* Inline Guard Message */
+        .guard-msg {
+            font-size: 0.8rem;
+            color: var(--accent-error);
+            margin-top: 0.25rem;
+            display: none;
+        }
+
+        /* Example Prompt Chips */
+        .example-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-top: 1rem;
+        }
+
+        .example-chip {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--card-border);
+            padding: 0.4rem 0.8rem;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            color: var(--text-muted);
+        }
+
+        .example-chip:hover {
+            background: rgba(59, 130, 246, 0.15);
+            border-color: var(--accent-primary);
+            color: var(--text-main);
+        }
+
+        /* Results / Table Styles */
+        .results-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+            padding-bottom: 0.75rem;
+            border-bottom: 1px solid var(--card-border);
+        }
+
+        .row-count-tag {
+            background: rgba(16, 185, 129, 0.1);
+            color: var(--accent-success);
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 500;
+        }
+
+        .table-scroll-container {
+            max-height: 400px;
+            overflow-y: auto;
+            border: 1px solid var(--card-border);
+            border-radius: 8px;
+            background: rgba(9, 13, 22, 0.4);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.875rem;
+            text-align: left;
+        }
+
+        th {
+            background: rgba(15, 22, 42, 0.85);
+            padding: 0.75rem 1rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            border-bottom: 1px solid var(--card-border);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        td {
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+            color: var(--text-main);
+        }
+
+        tr:hover td {
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        /* Status Panels */
+        .alert-box {
+            padding: 1rem;
+            border-radius: 10px;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: flex-start;
+            gap: 0.75rem;
+            font-size: 0.9rem;
+        }
+
+        .alert-error {
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.2);
+            color: #fca5a5;
+        }
+
+        .alert-info {
+            background: rgba(59, 130, 246, 0.1);
+            border: 1px solid rgba(59, 130, 246, 0.2);
+            color: #93c5fd;
+        }
+
+        /* Loading Indicator */
+        .loader-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(11, 15, 25, 0.7);
+            backdrop-filter: blur(4px);
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 50;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+
+        .loader-overlay.active {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid rgba(59, 130, 246, 0.1);
+            border-radius: 50%;
+            border-top-color: var(--accent-primary);
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* History Panel */
+        .history-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .history-item {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--card-border);
+            border-radius: 10px;
+            padding: 0.75rem 1rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .history-item:hover {
+            background: rgba(59, 130, 246, 0.08);
+            border-color: var(--accent-primary);
+        }
+
+        .history-prompt {
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: var(--text-main);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            margin-bottom: 0.25rem;
+        }
+
+        .history-sql-preview {
+            font-family: 'Fira Code', monospace;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .empty-state {
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            text-align: center;
+            padding: 1.5rem;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar: Schema Explorer -->
+    <aside class="sidebar">
+        <div class="logo-section">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: #3b82f6;"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            <span>NL → SQL</span>
+        </div>
+        <div class="sidebar-title">Database Schema</div>
+        <ul class="schema-list" id="schemaList">
+            <div class="empty-state">Loading schema...</div>
+        </ul>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-container">
+        <header class="app-header">
+            <h1>Natural Language SQL Engine</h1>
+            <p>Translate English commands into clean SQLite queries, modify them, and view real-time results.</p>
+        </header>
+
+        <div class="grid-layout">
+            
+            <!-- Section 1: English Prompt -->
+            <section class="card" id="promptCard">
+                <div class="loader-overlay" id="promptLoader">
+                    <div class="spinner"></div>
+                </div>
+                <div class="card-header">
+                    <h2 class="card-title">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                        Ask the Database in English
+                    </h2>
+                </div>
+                <div class="textarea-wrapper">
+                    <textarea id="promptInput" rows="3" placeholder="e.g., Show me the top 5 customers from New York sorted by their creation date..."></textarea>
+                    <div class="guard-msg" id="guardMessage">Input must be at least 5 characters long.</div>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <button class="btn" id="generateBtn" disabled>
+                        <span>Generate SQL Query</span>
+                    </button>
+                </div>
+                <div class="sidebar-title" style="margin-top: 1.5rem; margin-bottom: 0.5rem; font-size: 0.75rem;">Try these suggestions:</div>
+                <div class="example-container" id="exampleContainer">
+                    <!-- Loaded dynamically -->
+                </div>
+            </section>
+
+            <!-- Section 2: Editable Generated SQL -->
+            <section class="card" id="sqlCard">
+                <div class="loader-overlay" id="sqlLoader">
+                    <div class="spinner"></div>
+                </div>
+                <div class="card-header">
+                    <h2 class="card-title">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                        Generated SQL Query (Editable)
+                    </h2>
+                    <button class="btn btn-secondary" id="copySqlBtn" style="padding: 0.4rem 0.8rem; font-size: 0.75rem;">Copy</button>
+                </div>
+                <div class="textarea-wrapper">
+                    <textarea id="sqlEditor" class="sql-editor" rows="4" placeholder="Your generated SQL query will appear here. You can edit it manually before running."></textarea>
+                </div>
+                <button class="btn btn-success" id="executeBtn" disabled>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                    Run Query
+                </button>
+            </section>
+
+            <!-- Section 3: Execution Output -->
+            <section class="card" id="resultsCard" style="display: none;">
+                <div class="card-header">
+                    <h2 class="card-title">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                        Query Results
+                    </h2>
+                    <button class="btn btn-secondary" id="exportCsvBtn" style="padding: 0.4rem 0.8rem; font-size: 0.75rem;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                        Export CSV
+                    </button>
+                </div>
+                
+                <div id="statusAlert" class="alert-box alert-info" style="display: none;"></div>
+
+                <div class="results-meta">
+                    <span class="row-count-tag" id="rowCountTag">Showing 0 results</span>
+                </div>
+
+                <div class="table-scroll-container">
+                    <table id="resultsTable">
+                        <thead id="tableHead"></thead>
+                        <tbody id="tableBody"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Section 4: Query History -->
+            <section class="card">
+                <div class="card-header">
+                    <h2 class="card-title">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                        Recent Queries (Last 10)
+                    </h2>
+                </div>
+                <ul class="history-list" id="historyList">
+                    <div class="empty-state">No queries run yet.</div>
+                </ul>
+            </section>
+
+        </div>
+    </main>
+
+    <script>
+        const API_URL = "http://127.0.0.1:8000";
+        
+        // State
+        let currentResults = { columns: [], rows: [] };
+        let queryHistory = [];
+
+        // DOM elements
+        const schemaList = document.getElementById("schemaList");
+        const promptInput = document.getElementById("promptInput");
+        const guardMessage = document.getElementById("guardMessage");
+        const generateBtn = document.getElementById("generateBtn");
+        const sqlEditor = document.getElementById("sqlEditor");
+        const executeBtn = document.getElementById("executeBtn");
+        const copySqlBtn = document.getElementById("copySqlBtn");
+        const resultsCard = document.getElementById("resultsCard");
+        const statusAlert = document.getElementById("statusAlert");
+        const rowCountTag = document.getElementById("rowCountTag");
+        const tableHead = document.getElementById("tableHead");
+        const tableBody = document.getElementById("tableBody");
+        const exportCsvBtn = document.getElementById("exportCsvBtn");
+        const historyList = document.getElementById("historyList");
+        const exampleContainer = document.getElementById("exampleContainer");
+        
+        const promptLoader = document.getElementById("promptLoader");
+        const sqlLoader = document.getElementById("sqlLoader");
+
+        // Example Prompts
+        const sampleQueries = [
+            "List all customers from Los Angeles",
+            "Show the top 5 products sorted by price descending",
+            "Find all orders that are completed",
+            "What is the average total price of all orders?",
+            "Show total spending grouped by customer city"
+        ];
+
+        // Init
+        document.addEventListener("DOMContentLoaded", () => {
+            fetchSchema();
+            loadExamples();
+            setupEventListeners();
+        });
+
+        // Setup Event Listeners
+        function setupEventListeners() {
+            promptInput.addEventListener("input", validateInput);
+            generateBtn.addEventListener("click", generateSql);
+            executeBtn.addEventListener("click", () => executeSql(sqlEditor.value));
+            copySqlBtn.addEventListener("click", copySqlToClipboard);
+            exportCsvBtn.addEventListener("click", exportToCSV);
+            sqlEditor.addEventListener("input", () => {
+                executeBtn.disabled = sqlEditor.value.trim().length === 0;
+            });
+        }
+
+        // Validate Input Length
+        function validateInput() {
+            const len = promptInput.value.trim().length;
+            if (len > 0 && len < 5) {
+                guardMessage.style.display = "block";
+                generateBtn.disabled = true;
+            } else {
+                guardMessage.style.display = "none";
+                generateBtn.disabled = len === 0;
+            }
+        }
+
+        // Load Examples
+        function loadExamples() {
+            exampleContainer.innerHTML = "";
+            sampleQueries.forEach(q => {
+                const chip = document.createElement("div");
+                chip.className = "example-chip";
+                chip.innerText = q;
+                chip.addEventListener("click", () => {
+                    promptInput.value = q;
+                    validateInput();
+                    promptInput.scrollIntoView({ behavior: "smooth" });
+                });
+                exampleContainer.appendChild(chip);
+            });
+        }
+
+        // Fetch DB Schema
+        async function fetchSchema() {
+            try {
+                const res = await fetch(`${API_URL}/schema`);
+                if (!res.ok) throw new Error("Could not fetch schema");
+                const schema = await res.json();
+                renderSchema(schema);
+            } catch (err) {
+                schemaList.innerHTML = `<div class="empty-state" style="color: var(--accent-error);">Failed to load schema</div>`;
+            }
+        }
+
+        // Render Schema Sidebar
+        function renderSchema(schema) {
+            schemaList.innerHTML = "";
+            const tables = Object.keys(schema);
+            if (tables.length === 0) {
+                schemaList.innerHTML = `<div class="empty-state">No tables in database.</div>`;
+                return;
+            }
+            tables.forEach(table => {
+                const li = document.createElement("li");
+                li.className = "schema-table-item";
+                
+                const name = document.createElement("div");
+                name.className = "schema-table-name";
+                name.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: #60a5fa;"><path d="M12 22c5.523 0 10-2.239 10-5V7c0-2.761-4.477-5-10-5S2 4.239 2 7v10c0 2.761 4.477 5 10 5z"/><path d="M2 7c0 2.761 4.477 5 10 5s10-2.239 10-5"/><path d="M2 12c0 2.761 4.477 5 10 5s10-2.239 10-5"/></svg> ${table}`;
+                li.appendChild(name);
+
+                const ul = document.createElement("ul");
+                ul.className = "schema-columns";
+                
+                schema[table].forEach(col => {
+                    const colLi = document.createElement("li");
+                    colLi.className = "schema-column-item";
+                    colLi.innerHTML = `<span>${col.name}${col.pk ? ' 🔑' : ''}</span><span class="schema-column-type">${col.type}</span>`;
+                    ul.appendChild(colLi);
+                });
+                
+                li.appendChild(ul);
+                schemaList.appendChild(li);
+            });
+        }
+
+        // Generate SQL from Natural Language
+        async function generateSql() {
+            const prompt = promptInput.value.trim();
+            if (prompt.length < 5) return;
+
+            promptLoader.classList.add("active");
+            try {
+                const res = await fetch(`${API_URL}/generate-sql`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ prompt })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    throw new Error(data.detail || "Error generating SQL");
+                }
+                sqlEditor.value = data.sql;
+                executeBtn.disabled = false;
+                
+                // Auto execute the query immediately after generation
+                executeSql(data.sql, prompt);
+            } catch (err) {
+                alert(`Error: ${err.message}`);
+            } finally {
+                promptLoader.classList.remove("active");
+            }
+        }
+
+        // Execute SQL Statement
+        async function executeSql(sql, prompt = null) {
+            if (!sql.trim()) return;
+
+            sqlLoader.classList.add("active");
+            statusAlert.style.display = "none";
+            resultsCard.style.display = "block";
+            
+            try {
+                const res = await fetch(`${API_URL}/execute`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ sql })
+                });
+                const data = await res.json();
+                
+                if (data.error) {
+                    showError(data.error);
+                } else {
+                    currentResults = { columns: data.columns, rows: data.rows };
+                    renderTable(data);
+                    
+                    // Add to history if we have a prompt
+                    if (prompt) {
+                        addToHistory(prompt, sql, data);
+                    }
+                }
+            } catch (err) {
+                showError(`Failed to reach the database server: ${err.message}`);
+            } finally {
+                sqlLoader.classList.remove("active");
+                resultsCard.scrollIntoView({ behavior: "smooth" });
+            }
+        }
+
+        // Display errors inside results card
+        function showError(msg) {
+            statusAlert.className = "alert-box alert-error";
+            statusAlert.innerHTML = `
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                <div><strong>Execution Error:</strong> ${msg}</div>
+            `;
+            statusAlert.style.display = "flex";
+            rowCountTag.innerText = "Showing 0 results";
+            tableHead.innerHTML = "";
+            tableBody.innerHTML = "";
+            exportCsvBtn.style.display = "none";
+            currentResults = { columns: [], rows: [] };
+        }
+
+        // Render Table Results
+        function renderTable(data) {
+            tableHead.innerHTML = "";
+            tableBody.innerHTML = "";
+            
+            if (data.row_count === 0) {
+                rowCountTag.innerText = "Showing 0 results";
+                statusAlert.className = "alert-box alert-info";
+                statusAlert.innerHTML = `
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                    <div>Query ran successfully — no results found.</div>
+                `;
+                statusAlert.style.display = "flex";
+                exportCsvBtn.style.display = "none";
+                return;
+            }
+
+            rowCountTag.innerText = `Showing ${data.row_count} result${data.row_count > 1 ? 's' : ''}`;
+            exportCsvBtn.style.display = "inline-flex";
+
+            // Headers
+            const thr = document.createElement("tr");
+            data.columns.forEach(col => {
+                const th = document.createElement("th");
+                th.innerText = col;
+                thr.appendChild(th);
+            });
+            tableHead.appendChild(thr);
+
+            // Rows
+            data.rows.forEach(row => {
+                const tr = document.createElement("tr");
+                data.columns.forEach(col => {
+                    const td = document.createElement("td");
+                    td.innerText = row[col] === null ? "NULL" : row[col];
+                    tr.appendChild(td);
+                });
+                tableBody.appendChild(tr);
+            });
+        }
+
+        // Copy SQL to Clipboard
+        function copySqlToClipboard() {
+            const sql = sqlEditor.value;
+            if (!sql) return;
+            navigator.clipboard.writeText(sql).then(() => {
+                const originalText = copySqlBtn.innerText;
+                copySqlBtn.innerText = "Copied!";
+                setTimeout(() => copySqlBtn.innerText = originalText, 1500);
+            });
+        }
+
+        // Export data to CSV
+        function exportToCSV() {
+            if (currentResults.rows.length === 0) return;
+            
+            const cols = currentResults.columns;
+            const csvRows = [cols.join(",")];
+            
+            currentResults.rows.forEach(row => {
+                const values = cols.map(col => {
+                    const val = row[col] === null ? "" : String(row[col]);
+                    // Escape double quotes and wrap in quotes if contains comma
+                    const escaped = val.replace(/"/g, '""');
+                    return escaped.includes(",") || escaped.includes("\n") || escaped.includes('"') ? `"${escaped}"` : escaped;
+                });
+                csvRows.push(values.join(","));
+            });
+            
+            const csvContent = "data:text/csv;charset=utf-8," + csvRows.join("\n");
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `query_results_${Date.now()}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // Add Query to History (stores last 10)
+        function addToHistory(prompt, sql, results) {
+            // Check if already in history to avoid immediate duplication
+            if (queryHistory.length > 0 && queryHistory[0].prompt === prompt) {
+                return;
+            }
+
+            // Unshift to add to top
+            queryHistory.unshift({ prompt, sql, results });
+            
+            // Limit to 10
+            if (queryHistory.length > 10) {
+                queryHistory.pop();
+            }
+
+            renderHistory();
+        }
+
+        // Render History panel
+        function renderHistory() {
+            historyList.innerHTML = "";
+            if (queryHistory.length === 0) {
+                historyList.innerHTML = `<div class="empty-state">No queries run yet.</div>`;
+                return;
+            }
+            
+            queryHistory.forEach((item, index) => {
+                const li = document.createElement("li");
+                li.className = "history-item";
+                li.innerHTML = `
+                    <div class="history-prompt">${item.prompt}</div>
+                    <div class="history-sql-preview">${item.sql}</div>
+                `;
+                li.addEventListener("click", () => restoreHistoryItem(index));
+                historyList.appendChild(li);
+            });
+        }
+
+        // Restore History item to the UI state
+        function restoreHistoryItem(index) {
+            const item = queryHistory[index];
+            if (!item) return;
+
+            promptInput.value = item.prompt;
+            validateInput();
+            
+            sqlEditor.value = item.sql;
+            executeBtn.disabled = false;
+
+            resultsCard.style.display = "block";
+            statusAlert.style.display = "none";
+            currentResults = { columns: item.results.columns, rows: item.results.rows };
+            renderTable(item.results);
+
+            // Scroll main view back to input card
+            document.getElementById("promptCard").scrollIntoView({ behavior: "smooth" });
+        }
+    </script>
+</body>
+</html>
