@@ -16,14 +16,27 @@ Follow these exact steps in order to set up and run the engine:
 1. `git clone <repo-url>`
 2. `cd nl_to_sql_engine/backend`
 3. `pip install -r requirements.txt`
-4. `cp .env.example .env`  (then add GROQ_API_KEY to .env)
+4. Copy `.env.example` to `.env` and add your `GROQ_API_KEY` inside it
+   - Mac/Linux: `cp .env.example .env`
+   - Windows: `copy .env.example .env`
 5. `python seed.py`
 6. `uvicorn main:app --reload`
-7. `Open frontend/index.html in browser`
+7. Open `frontend/index.html` in your browser
 
 ---
 
-## Caching strategy
+## Database Schema
+
+Three tables with meaningful relationships:
+
+- **customers** — `id`, `name`, `email`, `city`, `created_at`
+- **products** — `id`, `name`, `category`, `price`, `stock_qty`
+- **orders** — `id`, `customer_id` (FK), `product_id` (FK), `quantity`, `total_price`, `status`, `ordered_at`
+
+---
+
+## Caching Strategy
+> Bonus section — addresses repeated query optimisation as requested in the assessment.
 
 To optimize performance and minimize Groq API costs, we can implement a multi-tiered caching strategy. The first tier is a **Prompt-to-SQL cache**, where we map the normalized natural language prompt to its generated SQL query. Since natural language queries vary slightly (e.g., casing, whitespace), we normalize the text before matching. The second tier is a **SQL-to-Results cache**, which maps the SQL query to its JSON execution payload. For implementation, we can use an in-memory cache (like Python's built-in `functools.lru_cache` or a dictionary) for simple single-instance deployments, or Redis for distributed environments.
 
